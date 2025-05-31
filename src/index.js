@@ -67,6 +67,9 @@ app.use(cors({
 app.get('/', (req, res) => {
   res.json({ message: 'Welcome to Threat Accardme LMS API' });
 });
+app.get('/test', (req, res) => {
+  res.json({ message: 'This is a test endpoint' });
+});
 
 // Error handling middleware
 app.use(errorHandler);
