@@ -20,7 +20,11 @@ import {
   getCourseInsights,
   deleteCourse,
   getAllMaterials,
-  getuserCourses
+  getuserCourses,
+  getExam,
+  getAllExams,
+  getExamById,deleteExam,
+editexams
 } from '../controllers/educator.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -106,6 +110,11 @@ router.get('/materials', getAllMaterials);
 // ✅ Exam routes
 router.post('/courses/:courseId/exams', createExam);
 router.post('/exams/:examId/submit', submitExam);
+router.get('/exams', getAllExams);
+router.put('/exams/:examId', editexams);
+router.get('/exams/:examId', getExamById);
+router.delete('/exams/:examId', deleteExam);
+
 
 // ✅ Live class scheduling
 router.post('/courses/:courseId/live-classes', scheduleLiveClass);

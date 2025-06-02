@@ -684,6 +684,116 @@ const createExam = async (req, res, next) => {
   }
 };
 
+const editexams = async (req, res, next) => {
+  const transaction = await sequelize.transaction();
+  try {
+    if (!req.user || !req.user.id) {
+      await transaction.rollback();
+      return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    }
+    const { examId } = req.params;
+    if (!examId) {
+      await transaction.rollback();
+      return next(new ApiError(400, 'Missing examId parameter'));
+    }
+    const {
+      title,
+      description,
+      duration,
+      passingScore,
+      totalMarks,
+      examType,
+      isProctored,
+      requiresScreenSharing,
+      requiresMicrophone,
+      requiresCamera,
+      questions
+    } = req.body;
+    const userId = req.user.id;
+    // Find exam by ID and creator ID
+    const exam = await Exam.findOne({
+      where: { id: examId, createdBy: userId },
+      transaction
+    });
+    if (!exam) {
+      await transaction.rollback();
+      return next(new ApiError(404, 'Exam not found'));
+    }
+    // Update exam fields
+    if (title !== undefined) exam.title = title;
+    if (description !== undefined) exam.description = description;
+    if (duration !== undefined) exam.duration = duration;
+    if (passingScore !== undefined) exam.passingScore = passingScore;   
+    if (totalMarks !== undefined) exam.totalMarks = totalMarks;
+    if (examType !== undefined) exam.examType = examType;
+    exam.isProctored = isProctored || false;
+    exam.requiresScreenSharing = requiresScreenSharing || false;
+    exam.requiresMicrophone = requiresMicrophone || false;
+    exam.requiresCamera = requiresCamera || false;
+    // Save changes
+    await exam.save({ transaction });
+    // Update questions
+    if (questions && Array.isArray(questions) && questions.length > 0) {
+      // Delete existing questions
+      await ExamQuestion.destroy({
+        where: { examId: exam.id },
+        transaction
+      });
+      // Create new questions
+      await Promise.all(
+        questions.map((question, index) =>
+          ExamQuestion.create(
+            {
+              examId: exam.id,
+              questionText: question.questionText,
+              questionType: question.questionType,
+              options: question.options,
+              correctAnswer: question.correctAnswer,
+              marks: question.marks,
+              order: index
+            },
+            { transaction }
+          )
+        )
+      );
+    }
+    await transaction.commit();
+    // Send response
+    sendResponse(res, 200, 'Exam updated successfully', { exam });
+  } catch (error) {
+    await transaction.rollback();   
+    next(error);
+  }
+};
+
+const getExam = async (req, res, next) => {
+  try {
+    if (!req.user || !req.user.id) {
+      return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    }
+    const { examId } = req.params;
+    if (!examId) {
+      return next(new ApiError(400, 'Missing examId parameter'));
+    }
+    const userId = req.user.id;
+
+    // Find exam by ID and creator ID
+    const exam = await Exam.findOne({
+      where: { id: examId, createdBy: userId },
+      include: [{ model: ExamQuestion }]
+    });
+
+    if (!exam) {
+      return next(new ApiError(404, 'Exam not found'));
+    }
+
+    // Send response
+    sendResponse(res, 200, 'Exam retrieved successfully', { exam });
+  } catch (error) {
+    next(error);
+  }
+}
+
 /**
  * Submit exam for approval
  * @route POST /api/educator/exams/:examId/submit
@@ -848,6 +958,109 @@ const getCourseInsights = async (req, res, next) => {
   }
 };
 
+/**
+ * Get all exams created by the educator
+ * @route GET /api/educator/exams
+ */
+const getAllExams = async (req, res, next) => {
+  try {
+    if (!req.user || !req.user.id) {
+      return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    }
+    const userId = req.user.id;
+
+    // Find all exams created by the user
+    const exams = await Exam.findAll({
+      where: { createdBy: userId },
+      include: [{ model: ExamQuestion }],
+      order: [['createdAt', 'DESC']]
+    });
+
+    sendResponse(res, 200, 'Exams retrieved successfully', { exams });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get a single exam by examId
+ * @route GET /api/educator/exams/:examId
+ */
+const getExamById = async (req, res, next) => {
+  try {
+    if (!req.user || !req.user.id) {
+      return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    }
+    const { examId } = req.params;
+    if (!examId) {
+      return next(new ApiError(400, 'Missing examId parameter'));
+    }
+    const userId = req.user.id;
+
+    const exam = await Exam.findOne({
+      where: { id: examId, createdBy: userId },
+      include: [{ model: ExamQuestion }]
+    });
+
+    if (!exam) {
+      return next(new ApiError(404, 'Exam not found'));
+    }
+
+    sendResponse(res, 200, 'Exam retrieved successfully', { exam });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete an exam by examId
+ * @route DELETE /api/educator/exams/:examId
+ */
+const deleteExam = async (req, res, next) => {
+  const transaction = await sequelize.transaction();
+  try {
+    if (!req.user || !req.user.id) {
+      await transaction.rollback();
+      return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    }
+    const { examId } = req.params;
+    if (!examId) {
+      await transaction.rollback();
+      return next(new ApiError(400, 'Missing examId parameter'));
+    }
+    const userId = req.user.id;
+
+    // Find exam
+    const exam = await Exam.findOne({
+      where: { id: examId, createdBy: userId },
+      transaction
+    });
+
+    if (!exam) {
+      await transaction.rollback();
+      return next(new ApiError(404, 'Exam not found'));
+    }
+
+    // Delete associated questions
+    await ExamQuestion.destroy({
+      where: { examId },
+      transaction
+    });
+
+    // Delete the exam
+    await Exam.destroy({
+      where: { id: examId },
+      transaction
+    });
+
+    await transaction.commit();
+    sendResponse(res, 200, 'Exam deleted successfully');
+  } catch (error) {
+    await transaction.rollback();
+    next(error);
+  }
+};
+
 export {
   getProfile,
   updateProfile,
@@ -865,5 +1078,10 @@ export {
   getCourseInsights,
   deleteCourse ,
   getAllMaterials,
-  getuserCourses
+  getuserCourses,
+  getExam,
+  getAllExams,
+  editexams,
+  getExamById,
+  deleteExam
 };
