@@ -13,7 +13,8 @@ import {
   registerForLiveClass,
   startExam,
   submitExam,
-  updateCourseProgress
+  updateCourseProgress,
+  enrollInCourse
 } from '../controllers/student.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -34,6 +35,7 @@ router.get('/cart', getCart);
 router.delete('/cart/:courseId', removeFromCart);
 
 // Enrolled courses
+router.post('/courses/:courseId/enroll', enrollInCourse); 
 router.get('/enrolled-courses', getEnrolledCourses);
 router.get('/courses/:courseId/materials', getCourseMaterials);
 router.get('/courses/:courseId/exams', getCourseExams);

@@ -718,6 +718,46 @@ const updateCourseProgress = async (req, res, next) => {
   }
 };
 
+/**
+ * Enroll in a course
+ * @route POST /api/student/courses/:courseId/enroll
+ */
+const enrollInCourse = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const userId = req.user.id;
+
+    // Check if course exists and is published
+    const course = await Course.findOne({
+      where: { id: courseId, status: 'published' }
+    });
+    if (!course) {
+      return next(new ApiError(404, 'Course not found or not available'));
+    }
+
+    // Check if already enrolled
+    const existing = await CourseEnrollment.findOne({
+      where: { userId, courseId }
+    });
+    if (existing) {
+      return next(new ApiError(400, 'Already enrolled in this course'));
+    }
+
+    // Enroll student
+    await CourseEnrollment.create({
+      userId,
+      courseId,
+      enrollmentDate: new Date(),
+      completionPercentage: 0,
+      streak: 0
+    });
+
+    sendResponse(res, 201, 'Enrolled in course successfully');
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Helper functions for dates
 const isSameDay = (date1, date2) => {
   return (
@@ -760,5 +800,6 @@ export {
   registerForLiveClass,
   startExam,
   submitExam,
-  updateCourseProgress
+  updateCourseProgress,
+  enrollInCourse
 };

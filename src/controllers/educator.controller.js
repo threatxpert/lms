@@ -435,7 +435,11 @@ const submitCourse = async (req, res, next) => {
     }
     
     // Check if course is already submitted or published
-    if (course.status !== 'draft' && course.status !== 'rejected') {
+    if (
+      course.status !== 'draft' &&
+      course.status !== 'rejected' &&
+      course.status !== 'pending'
+    ) {
       return next(
         new ApiError(400, `Cannot submit a course with status: ${course.status}`)
       );
@@ -815,13 +819,6 @@ const submitExam = async (req, res, next) => {
     // Check if user is the creator
     if (exam.createdBy !== userId) {
       return next(new ApiError(403, 'Unauthorized'));
-    }
-    
-    // Check if exam is already submitted or approved
-    if (exam.status !== 'draft' && exam.status !== 'rejected') {
-      return next(
-        new ApiError(400, `Cannot submit exam with status: ${exam.status}`)
-      );
     }
     
     // Check if exam has questions
