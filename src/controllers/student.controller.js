@@ -3,7 +3,7 @@ import { Course } from '../models/course.js';
 import { CourseEnrollment } from '../models/courseEnrollment.js';
 import { CartItem } from '../models/cart.js';
 import { CourseMaterial } from '../models/courseMaterial.js';
-import { Exam, ExamAttempt } from '../models/exam.js';
+import { Exam, ExamAttempt, ExamQuestion } from '../models/exam.js';
 import { LiveClass, ClassAttendance } from '../models/liveClass.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
@@ -361,13 +361,17 @@ const getCourseExams = async (req, res, next) => {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
     
-    // Find exams with user attempts
+    // Find exams with questions and user attempts
     const exams = await Exam.findAll({
       where: { 
         courseId,
         status: 'approved'
       },
       include: [
+        {
+          model: ExamQuestion,
+          order: [['order', 'ASC']]
+        },
         {
           model: ExamAttempt,
           where: { userId },
@@ -621,10 +625,14 @@ const submitExam = async (req, res, next) => {
       
       if (question.questionType === 'mcq') {
         // For MCQ, check if selected options match correct options
-        const correctOptions = question.correctAnswer;
-        const selectedOptions = answer;
-        
-        if (JSON.stringify(selectedOptions.sort()) === JSON.stringify(correctOptions.sort())) {
+        const correctOptions = Array.isArray(question.correctAnswer) ? question.correctAnswer : [question.correctAnswer];
+        const selectedOptions = Array.isArray(answer) ? answer : [answer];
+
+        if (
+          Array.isArray(selectedOptions) &&
+          Array.isArray(correctOptions) &&
+          JSON.stringify([...selectedOptions].sort()) === JSON.stringify([...correctOptions].sort())
+        ) {
           score += question.marks;
         }
       } else if (question.questionType === 'short_answer') {
