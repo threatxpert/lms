@@ -318,6 +318,22 @@ const getCourses = async (req, res, next) => {
   }
 };
 
+const getuserCourses = async (req, res, next) => {
+  try {
+    // if (!req.user || !req.user.id) {
+    //   return next(new ApiError(401, 'Unauthorized: User not authenticated'));
+    // }
+    const userId = req.user.id;
+    const courses = await Course.findAll({
+      where: { creatorId: userId },
+      order: [['createdAt', 'DESC']]
+    });
+    sendResponse(res, 200, 'Courses retrieved successfully', { courses });
+  } catch (error) {
+    next(error);
+  }
+}
+
 
 /**
  * Get a single course
@@ -848,5 +864,6 @@ export {
   scheduleLiveClass,
   getCourseInsights,
   deleteCourse ,
-  getAllMaterials
+  getAllMaterials,
+  getuserCourses
 };

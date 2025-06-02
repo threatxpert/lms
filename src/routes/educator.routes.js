@@ -19,7 +19,8 @@ import {
   scheduleLiveClass,
   getCourseInsights,
   deleteCourse,
-  getAllMaterials
+  getAllMaterials,
+  getuserCourses
 } from '../controllers/educator.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -90,6 +91,7 @@ router.get('/dashboard', getDashboard);
 router.post('/courses', upload.single('thumbnail'), createCourse);
 router.get('/courses', getCourses);
 router.get('/courses/:courseId', getCourse);
+router.get('/mycourses', getuserCourses);
 
 // ✅ Update course with thumbnail support
 router.put('/courses/:courseId', upload.single('thumbnail'), updateCourse);
