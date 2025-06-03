@@ -791,8 +791,8 @@ const enrollStudent = async (req, res, next) => {
 };
 
 /**
- * Get all pending exams from educators
- * @route GET /api/admin/exams/pending
+ * Get all pending exams from educators with questions
+ * @route GET /api/admin/pending-exams
  */
 const getAllPendingExamsFromEducators = async (req, res, next) => {
   try {
@@ -811,6 +811,10 @@ const getAllPendingExamsFromEducators = async (req, res, next) => {
         {
           model: Course,
           attributes: ['id', 'title']
+        },
+        {
+          model: ExamQuestion,
+          attributes: ['id', 'questionText', 'questionType', 'options', 'correctAnswer', 'marks', 'order']
         }
       ],
       limit,
