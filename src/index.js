@@ -27,11 +27,12 @@ const PORT = process.env.PORT || 5002;
 
 // Apply security middleware
 app.use(helmet());
+
 // CORS middleware
 app.use(cors({
   origin: '*',
   credentials: true
-}))
+}));
 
 // Logging middleware
 app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
@@ -48,6 +49,8 @@ app.use('/api', limiter);
 // Body parser middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Multer error handling middleware
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError || err.message.includes('Invalid file format')) {
     return res.status(400).json({ success: false, message: err.message });
@@ -55,6 +58,8 @@ app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ success: false, message: 'Something went wrong!' });
 });
+
+// Serve static files from /uploads with correct headers
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads'), {
   setHeaders: (res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -70,12 +75,8 @@ app.use('/api/educator', educatorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/payments', paymentRoutes);
-app.use(cors({
-  origin: '*', // or wherever your frontend runs
-  credentials: true
-}));
 
-// Root route
+// Root routes
 app.get('/', (req, res) => {
   res.json({ message: 'Welcome to Threat Accardme LMS API' });
 });
@@ -92,13 +93,13 @@ const startServer = async () => {
     // Test database connection
     await sequelize.authenticate();
     logger.info('Database connection has been established successfully.');
-    
+
     // Sync database models (in development)
     if (process.env.NODE_ENV === 'development') {
       await sequelize.sync({ alter: true });
       logger.info('Database models synchronized.');
     }
-    
+
     // Start listening
     app.listen(PORT, () => {
       logger.info(`Server is running on port ${PORT}`);
