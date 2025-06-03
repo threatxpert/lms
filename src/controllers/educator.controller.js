@@ -348,9 +348,8 @@ const getCourse = async (req, res, next) => {
     const course = await Course.findOne({
       where: { id: courseId },
       include: [
-        { model: CourseMaterial, as: 'materials' },
-                { model: CourseEnrollment }
-
+        { model: CourseMaterial, as: 'materials' }
+        
       ]
     });
     
