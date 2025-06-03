@@ -760,6 +760,10 @@ const enrollInCourse = async (req, res, next) => {
       streak: 0
     });
 
+    // Increment enroll count
+    course.enrollCount = (course.enrollCount || 0) + 1;
+    await course.save();
+
     sendResponse(res, 201, 'Enrolled in course successfully');
   } catch (error) {
     next(error);

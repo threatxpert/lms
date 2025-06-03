@@ -229,15 +229,15 @@ const deleteCourse = async (req, res, next) => {
     const userId = req.user.id;
 
     // Find the course
-    const course = await Course.findOne({
-      where: { id: courseId, creatorId: userId },
-      transaction
-    });
+    // const course = await Course.findOne({
+    //   where: { id: courseId, creatorId: userId },
+    //   transaction
+    // });
 
-    if (!course) {
-      await transaction.rollback();
-      return next(new ApiError(404, 'Course not found'));
-    }
+    // if (!course) {
+    //   await transaction.rollback();
+    //   return next(new ApiError(404, 'Course not found'));
+    // }
 
     // Delete associated enrollments
     await CourseEnrollment.destroy({
@@ -344,11 +344,13 @@ const getCourse = async (req, res, next) => {
     const { courseId } = req.params;
     const userId = req.user.id;
     
-    // Find course by ID and creator ID
+    //Find course by ID and creator ID
     const course = await Course.findOne({
-      where: { id: courseId, creatorId: userId },
+      where: { id: courseId },
       include: [
-        { model: CourseMaterial, as: 'materials' }
+        { model: CourseMaterial, as: 'materials' },
+                { model: CourseEnrollment }
+
       ]
     });
     
@@ -374,7 +376,7 @@ const updateCourse = async (req, res, next) => {
     const userId = req.user.id;
 
     const course = await Course.findOne({
-      where: { id: courseId, creatorId: userId }
+      where: { id: courseId}
     });
 
     if (!course) {
