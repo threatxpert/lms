@@ -1,7 +1,7 @@
 import { User } from '../models/user.js';
 import { Course } from '../models/course.js';
 import { CourseMaterial } from '../models/courseMaterial.js';
-import { Exam } from '../models/exam.js';
+import { Exam, ExamQuestion } from '../models/exam.js';
 import { LiveClass } from '../models/liveClass.js';
 import { Order } from '../models/order.js';
 import { CourseEnrollment } from '../models/courseEnrollment.js';
