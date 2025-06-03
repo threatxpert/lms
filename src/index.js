@@ -27,7 +27,11 @@ const PORT = process.env.PORT || 5002;
 
 // Apply security middleware
 app.use(helmet());
-app.use(cors());
+// CORS middleware
+app.use(cors({
+  origin: '*',
+  credentials: true
+}))
 
 // Logging middleware
 app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
