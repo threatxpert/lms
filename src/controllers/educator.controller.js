@@ -364,6 +364,8 @@ const getCourse = async (req, res, next) => {
   }
 };
 
+
+
 /**
  * Update a course
  * @route PUT /api/educator/courses/:courseId

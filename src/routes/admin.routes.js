@@ -13,7 +13,8 @@ import {
   getAnalytics,
   createAdmin,
   enrollStudent,
-  deleteUser
+  deleteUser,
+  getAllPendingExamsFromEducators
 } from '../controllers/admin.controller.js';
 import { authenticate, restrictTo, isThreatXpertAdmin } from '../middleware/auth.js';
 
@@ -39,6 +40,7 @@ router.delete('/users/:userId', deleteUser);
 router.post('/create', isThreatXpertAdmin, createAdmin);
 
 // Approval queues
+router.get('/pending-exams', getAllPendingExamsFromEducators);
 router.get('/approvals/:type', getPendingApprovals);
 router.put('/courses/:courseId/review', reviewCourse);
 router.put('/materials/:materialId/review', reviewMaterial);

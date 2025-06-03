@@ -790,6 +790,50 @@ const enrollStudent = async (req, res, next) => {
   }
 };
 
+/**
+ * Get all pending exams from educators
+ * @route GET /api/admin/exams/pending
+ */
+const getAllPendingExamsFromEducators = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: exams } = await Exam.findAndCountAll({
+      where: { status: 'pending' },
+      include: [
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['id', 'name', 'email', 'role'],
+          where: { role: 'educator' }
+        },
+        {
+          model: Course,
+          attributes: ['id', 'title']
+        }
+      ],
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
+
+    const totalPages = Math.ceil(count / limit);
+
+    sendResponse(res, 200, 'Pending exams from educators retrieved successfully', {
+      exams,
+      pagination: {
+        totalItems: count,
+        totalPages,
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getDashboard,
   getUsers,
@@ -805,4 +849,5 @@ export {
   createAdmin,
   enrollStudent,
   deleteUser,
+  getAllPendingExamsFromEducators
 };
