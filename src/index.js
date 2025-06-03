@@ -3,6 +3,8 @@ import dotenv from 'dotenv';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
+import multer from 'multer';
+import path from 'path';
 import { rateLimit } from 'express-rate-limit';
 import { sequelize } from './config/database.js';
 import { logger } from './utils/logger.js';
@@ -49,7 +51,13 @@ app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ success: false, message: 'Something went wrong!' });
 });
-app.use('/uploads', express.static('uploads'));
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads'), {
+  setHeaders: (res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Content-Security-Policy', "default-src *; img-src * data: blob:;");
+  }
+}));
 
 // Setup routes
 app.use('/api/auth', authRoutes);
