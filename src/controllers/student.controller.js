@@ -158,11 +158,8 @@ const getCourses = async (req, res, next) => {
           model: User,
           as: 'creator',
           attributes: ['id', 'name', 'email']
-        },
-        {
-          model: CourseEnrollment,
-          attributes: []
         }
+        // REMOVE CourseEnrollment from here!
       ],
       attributes: {
         include: [
