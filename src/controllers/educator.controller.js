@@ -1061,6 +1061,95 @@ const deleteExam = async (req, res, next) => {
   }
 };
 
+/**
+ * Get all scheduled live classes for an educator's course
+ * @route GET /api/educator/courses/:courseId/live-classes
+ */
+const getScheduledLiveClasses = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const userId = req.user.id;
+
+    // Check if educator owns the course
+    const course = await Course.findOne({ where: { id: courseId, creatorId: userId } });
+    if (!course) {
+      return next(new ApiError(404, 'Course not found'));
+    }
+
+    const liveClasses = await LiveClass.findAll({
+      where: { courseId, createdBy: userId },
+      order: [['scheduledDate', 'ASC']]
+    });
+
+    sendResponse(res, 200, 'Live classes retrieved successfully', { liveClasses });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Edit a scheduled live class
+ * @route PUT /api/educator/live-classes/:classId
+ */
+const editLiveClass = async (req, res, next) => {
+  try {
+    const { classId } = req.params;
+    const userId = req.user.id;
+    const { title, description, scheduledDate, duration, meetingLink } = req.body;
+
+    const liveClass = await LiveClass.findOne({
+      where: { id: classId, createdBy: userId }
+    });
+
+    if (!liveClass) {
+      return next(new ApiError(404, 'Live class not found'));
+    }
+
+    if (title !== undefined) liveClass.title = title;
+    if (description !== undefined) liveClass.description = description;
+    if (scheduledDate !== undefined) liveClass.scheduledDate = scheduledDate;
+    if (duration !== undefined) liveClass.duration = duration;
+    if (meetingLink !== undefined) liveClass.meetingLink = meetingLink;
+
+    // If class was rejected, reset status to draft
+    if (liveClass.status === 'rejected') {
+      liveClass.status = 'draft';
+      liveClass.rejectionReason = null;
+    }
+
+    await liveClass.save();
+
+    sendResponse(res, 200, 'Live class updated successfully', { liveClass });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a scheduled live class
+ * @route DELETE /api/educator/live-classes/:classId
+ */
+const deleteLiveClass = async (req, res, next) => {
+  try {
+    const { classId } = req.params;
+    const userId = req.user.id;
+
+    const liveClass = await LiveClass.findOne({
+      where: { id: classId, createdBy: userId }
+    });
+
+    if (!liveClass) {
+      return next(new ApiError(404, 'Live class not found'));
+    }
+
+    await liveClass.destroy();
+
+    sendResponse(res, 200, 'Live class deleted successfully');
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getProfile,
   updateProfile,
@@ -1083,5 +1172,8 @@ export {
   getAllExams,
   editexams,
   getExamById,
-  deleteExam
+  deleteExam,
+  getScheduledLiveClasses,
+  editLiveClass,
+  deleteLiveClass
 };
