@@ -805,7 +805,7 @@ const enrollInCourse = async (req, res, next) => {
     });
 
     // Increment enroll count
-    course.enrollmentCount = (course.enrollmentCount || 0) + 1;
+    course.enrollCount = (course.enrollCount || 0) + 1;
     await course.save();
 
     sendResponse(res, 201, 'Enrolled in course successfully');
