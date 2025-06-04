@@ -22,7 +22,7 @@ const router = express.Router();
 
 // Apply middleware to all routes
 router.use(authenticate);
-router.use(restrictTo('student'));
+router.use(restrictTo('student','admin'));
 
 // Profile routes
 router.get('/dashboard', getDashboard);
