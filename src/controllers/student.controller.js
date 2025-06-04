@@ -136,7 +136,7 @@ const getCourses = async (req, res, next) => {
   try {
     const { page = 1, limit = 10, search = '' } = req.query;
     const offset = (page - 1) * limit;
-    
+
     // Build search condition
     const searchCondition = search 
       ? { 
@@ -146,21 +146,28 @@ const getCourses = async (req, res, next) => {
           ]
         }
       : {};
-    
-    // Find published courses
+
+    // Find published courses with instructor details
     const { count, rows: courses } = await Course.findAndCountAll({
       where: {
         ...searchCondition,
         status: 'published'
       },
+      include: [
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['id', 'name', 'email']
+        }
+      ],
       limit,
       offset,
       order: [['createdAt', 'DESC']]
     });
-    
+
     // Calculate total pages
     const totalPages = Math.ceil(count / limit);
-    
+
     // Send response
     sendResponse(res, 200, 'Courses retrieved successfully', {
       courses,
@@ -293,7 +300,14 @@ const getEnrolledCourses = async (req, res, next) => {
       include: [
         {
           model: Course,
-          as: 'course' // IMPORTANT: use the same alias as in the association
+          as: 'course',
+          include: [
+            {
+              model: User,
+              as: 'creator',
+              attributes: ['id', 'name', 'email']
+            }
+          ]
         }
       ],
       order: [['enrollmentDate', 'DESC']]
