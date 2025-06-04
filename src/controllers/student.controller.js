@@ -147,7 +147,7 @@ const getCourses = async (req, res, next) => {
         }
       : {};
 
-    // Find published courses with instructor details
+    // Find published courses with instructor details and enroll count
     const { count, rows: courses } = await Course.findAndCountAll({
       where: {
         ...searchCondition,
@@ -158,8 +158,25 @@ const getCourses = async (req, res, next) => {
           model: User,
           as: 'creator',
           attributes: ['id', 'name', 'email']
+        },
+        {
+          model: CourseEnrollment,
+          attributes: []
         }
       ],
+      attributes: {
+        include: [
+          [
+            sequelize.literal(`(
+              SELECT COUNT(*)
+              FROM "CourseEnrollments" AS "CourseEnrollments"
+              WHERE
+                "CourseEnrollments"."courseId" = "Course"."id"
+            )`),
+            'enrollCount'
+          ]
+        ]
+      },
       limit,
       offset,
       order: [['createdAt', 'DESC']]
@@ -307,7 +324,20 @@ const getEnrolledCourses = async (req, res, next) => {
               as: 'creator',
               attributes: ['id', 'name', 'email']
             }
-          ]
+          ],
+          attributes: {
+            include: [
+              [
+                sequelize.literal(`(
+                  SELECT COUNT(*)
+                  FROM "CourseEnrollments" AS "CourseEnrollments"
+                  WHERE
+                    "CourseEnrollments"."courseId" = "course"."id"
+                )`),
+                'enrollCount'
+              ]
+            ]
+          }
         }
       ],
       order: [['enrollmentDate', 'DESC']]
@@ -775,7 +805,7 @@ const enrollInCourse = async (req, res, next) => {
     });
 
     // Increment enroll count
-    course.enrollCount = (course.enrollCount || 0) + 1;
+    course.enrollmentCount = (course.enrollmentCount || 0) + 1;
     await course.save();
 
     sendResponse(res, 201, 'Enrolled in course successfully');
