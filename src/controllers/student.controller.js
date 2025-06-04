@@ -315,26 +315,27 @@ const getEnrolledCourses = async (req, res, next) => {
         {
           model: Course,
           as: 'course',
+          attributes: [
+            'id',
+            'title',
+            'description',
+            'price',
+            'duration',
+            'thumbnail',
+            'enrollmentCount',
+            'createdAt',
+            'videoLink',   // <-- add this
+            'level',       // <-- add this
+            'category',    // <-- add this
+            'tags'         // <-- add this
+          ],
           include: [
             {
               model: User,
               as: 'creator',
               attributes: ['id', 'name', 'email']
             }
-          ],
-          attributes: {
-            include: [
-              [
-                sequelize.literal(`(
-                  SELECT COUNT(*)
-                  FROM course_enrollments AS "CourseEnrollments"
-                  WHERE
-                    "CourseEnrollments"."courseId" = "course"."id"
-                )`),
-                'enrollCount'
-              ]
-            ]
-          }
+          ]
         }
       ],
       order: [['enrollmentDate', 'DESC']]

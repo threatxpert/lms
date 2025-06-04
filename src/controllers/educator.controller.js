@@ -304,14 +304,26 @@ const deleteCourse = async (req, res, next) => {
 const getCourses = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    
     // Find courses by creator ID
     const courses = await Course.findAll({
-    
+      where: { creatorId: userId },
+      attributes: [
+        'id',
+        'title',
+        'description',
+        'price',
+        'duration',
+        'thumbnail',
+        'enrollmentCount',
+        'createdAt',
+        'videoLink',   // <-- add this
+        'level',       // <-- add this
+        'category',    // <-- add this
+        'tags'         // <-- add this
+      ],
       order: [['createdAt', 'DESC']]
     });
-    
-    // Send response
+
     sendResponse(res, 200, 'Courses retrieved successfully', { courses });
   } catch (error) {
     next(error);
