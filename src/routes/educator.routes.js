@@ -121,7 +121,7 @@ router.delete('/exams/:examId', deleteExam);
 
 // ✅ Live class scheduling
 router.post('/courses/:courseId/live-classes', scheduleLiveClass);
-router.get('/live-classes', getScheduledLiveClasses);
+router.get('/courses/:courseId/live-classes', getScheduledLiveClasses);
 router.put('/live-classes/:classId', editLiveClass);
 router.delete('/live-classes/:classId', deleteLiveClass);
 
