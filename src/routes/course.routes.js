@@ -1,6 +1,7 @@
 import express from 'express';
 import { Course } from '../models/course.js';
 import { CourseMaterial } from '../models/courseMaterial.js';
+import { Exam, ExamQuestion } from '../models/exam.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { authenticate } from '../middleware/auth.js';
@@ -135,6 +136,41 @@ router.get('/materials/:id/download', authenticate, async (req, res, next) => {
     
     // Send the file
     res.download(material.filePath, `${material.title}${path.extname(material.filePath)}`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get all exams for a course
+ * @route GET /api/courses/:id/exams
+ * @public
+ */
+router.get('/:id/exams', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const exams = await Exam.findAll({
+      where: { courseId: id, status: 'approved' },
+      include: [{ model: ExamQuestion }]
+    });
+    sendResponse(res, 200, 'Exams retrieved successfully', { exams });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get all materials for a course
+ * @route GET /api/courses/:id/materials
+ * @public
+ */
+router.get('/:id/materials', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const materials = await CourseMaterial.findAll({
+      where: { courseId: id, status: 'approved' }
+    });
+    sendResponse(res, 200, 'Course materials retrieved successfully', { materials });
   } catch (error) {
     next(error);
   }
