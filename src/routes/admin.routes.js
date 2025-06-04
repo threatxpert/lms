@@ -14,7 +14,9 @@ import {
   createAdmin,
   enrollStudent,
   deleteUser,
-  getAllPendingExamsFromEducators
+  getAllPendingExamsFromEducators,
+  getAllPendingCourseMaterials,
+  getAllPendingLiveClasses
 } from '../controllers/admin.controller.js';
 import { authenticate, restrictTo, isThreatXpertAdmin } from '../middleware/auth.js';
 
@@ -41,6 +43,8 @@ router.post('/create', isThreatXpertAdmin, createAdmin);
 
 // Approval queues
 router.get('/pending-exams', getAllPendingExamsFromEducators);
+router.get('/pending-materials', getAllPendingCourseMaterials);
+router.get('/pending-live-classes', getAllPendingLiveClasses);
 router.get('/approvals/:type', getPendingApprovals);
 router.put('/courses/:courseId/review', reviewCourse);
 router.put('/materials/:materialId/review', reviewMaterial);

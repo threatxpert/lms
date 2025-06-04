@@ -464,7 +464,7 @@ const reviewCourse = async (req, res, next) => {
     sendResponse(
       res, 
       200, 
-      `Course ${approved ? 'approved and published' : 'rejected'} successfully`
+      `Course ${approved ? 'approved' : 'rejected'} successfully`
     );
   } catch (error) {
     next(error);
@@ -838,6 +838,94 @@ const getAllPendingExamsFromEducators = async (req, res, next) => {
   }
 };
 
+/**
+ * Get all pending scheduled live classes
+ * @route GET /api/admin/pending-live-classes
+ */
+const getAllPendingLiveClasses = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: liveClasses } = await LiveClass.findAndCountAll({
+      where: { status: 'pending' },
+      include: [
+        {
+          model: Course,
+          attributes: ['id', 'title']
+        },
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['id', 'name', 'email', 'role']
+        }
+      ],
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
+
+    const totalPages = Math.ceil(count / limit);
+
+    sendResponse(res, 200, 'Pending live classes retrieved successfully', {
+      liveClasses,
+      pagination: {
+        totalItems: count,
+        totalPages,
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get all pending course materials
+ * @route GET /api/admin/pending-materials
+ */
+const getAllPendingCourseMaterials = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: materials } = await CourseMaterial.findAndCountAll({
+      where: { status: 'pending' },
+      include: [
+        {
+          model: Course,
+          attributes: ['id', 'title'],
+          include: [
+            {
+              model: User,
+              as: 'creator',
+              attributes: ['id', 'name', 'email', 'role']
+            }
+          ]
+        }
+      ],
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
+
+    const totalPages = Math.ceil(count / limit);
+
+    sendResponse(res, 200, 'Pending course materials retrieved successfully', {
+      materials,
+      pagination: {
+        totalItems: count,
+        totalPages,
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getDashboard,
   getUsers,
@@ -853,5 +941,7 @@ export {
   createAdmin,
   enrollStudent,
   deleteUser,
-  getAllPendingExamsFromEducators
+  getAllPendingExamsFromEducators,
+  getAllPendingLiveClasses,
+  getAllPendingCourseMaterials
 };
