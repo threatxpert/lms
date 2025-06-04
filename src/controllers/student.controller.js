@@ -330,7 +330,7 @@ const getEnrolledCourses = async (req, res, next) => {
               [
                 sequelize.literal(`(
                   SELECT COUNT(*)
-                  FROM "Courseenrollments" AS "CourseEnrollments"
+                  FROM course_enrollments AS "CourseEnrollments"
                   WHERE
                     "CourseEnrollments"."courseId" = "course"."id"
                 )`),
