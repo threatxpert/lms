@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { logger } from '../utils/logger.js';
 import { Op } from 'sequelize';
+import { Module } from '../models/module.js';
 
 /**
  * Get educator profile
@@ -1171,6 +1172,167 @@ const deleteLiveClass = async (req, res, next) => {
   }
 };
 
+/**
+ * Create a new module
+ * @route POST /api/educator/courses/:courseId/modules
+ */
+const createModule = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const { title, videoLink, order, description } = req.body;
+    const userId = req.user.id;
+
+    // Check if course exists and belongs to educator
+    const course = await Course.findOne({ where: { id: courseId, creatorId: userId } });
+    if (!course) {
+      return next(new ApiError(404, 'Course not found'));
+    }
+
+    const module = await Module.create({
+      courseId,
+      title,
+      videoLink,
+      order,
+      description,
+      status: 'draft'
+    });
+
+    sendResponse(res, 201, 'Module created successfully', { module });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Submit a module for approval
+ * @route POST /api/educator/modules/:moduleId/submit
+ */
+const submitModule = async (req, res, next) => {
+  try {
+    const { moduleId } = req.params;
+    const userId = req.user.id;
+
+    const module = await Module.findByPk(moduleId, {
+      include: [{ model: Course }]
+    });
+
+    if (!module) {
+      return next(new ApiError(404, 'Module not found'));
+    }
+
+    if (module.Course.creatorId !== userId) {
+      return next(new ApiError(403, 'Unauthorized'));
+    }
+
+    if (module.status !== 'draft' && module.status !== 'rejected') {
+      return next(new ApiError(400, `Cannot submit module with status: ${module.status}`));
+    }
+
+    module.status = 'pending';
+    await module.save();
+
+    sendResponse(res, 200, 'Module submitted for approval');
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Edit a module
+ * @route PUT /api/educator/modules/:moduleId
+ */
+const editModule = async (req, res, next) => {
+  try {
+    const { moduleId } = req.params;
+    const { title, videoLink, order, description } = req.body;
+    const userId = req.user.id;
+
+    const module = await Module.findByPk(moduleId, {
+      include: [{ model: Course }]
+    });
+
+    if (!module) {
+      return next(new ApiError(404, 'Module not found'));
+    }
+
+    if (module.Course.creatorId !== userId) {
+      return next(new ApiError(403, 'Unauthorized'));
+    }
+
+    if (title !== undefined) module.title = title;
+    if (videoLink !== undefined) module.videoLink = videoLink;
+    if (order !== undefined) module.order = order;
+    if (description !== undefined) module.description = description;
+
+    // If module was rejected, reset status to draft
+    if (module.status === 'rejected') {
+      module.status = 'draft';
+      module.rejectionReason = null;
+    }
+
+    await module.save();
+
+    sendResponse(res, 200, 'Module updated successfully', { module });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a module
+ * @route DELETE /api/educator/modules/:moduleId
+ */
+const deleteModule = async (req, res, next) => {
+  try {
+    const { moduleId } = req.params;
+    const userId = req.user.id;
+
+    const module = await Module.findByPk(moduleId, {
+      include: [{ model: Course }]
+    });
+
+    if (!module) {
+      return next(new ApiError(404, 'Module not found'));
+    }
+
+    if (module.Course.creatorId !== userId) {
+      return next(new ApiError(403, 'Unauthorized'));
+    }
+
+    await module.destroy();
+
+    sendResponse(res, 200, 'Module deleted successfully');
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get all modules for a course
+ * @route GET /api/educator/courses/:courseId/modules
+ */
+const getModules = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const userId = req.user.id;
+
+    // Check if course exists and belongs to educator
+    const course = await Course.findOne({ where: { id: courseId, creatorId: userId } });
+    if (!course) {
+      return next(new ApiError(404, 'Course not found'));
+    }
+
+    const modules = await Module.findAll({
+      where: { courseId },
+      order: [['order', 'ASC']]
+    });
+
+    sendResponse(res, 200, 'Modules retrieved successfully', { modules });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getProfile,
   updateProfile,
@@ -1196,5 +1358,10 @@ export {
   deleteExam,
   getScheduledLiveClasses,
   editLiveClass,
-  deleteLiveClass
+  deleteLiveClass,
+  createModule,
+  submitModule,
+  editModule,
+  deleteModule,
+  getModules
 };

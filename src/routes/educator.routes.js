@@ -26,7 +26,12 @@ import {
   getExamById,deleteExam,
 editexams,
 getScheduledLiveClasses,
-deleteLiveClass,editLiveClass
+deleteLiveClass,editLiveClass,
+getModules,
+createModule,
+editModule,
+deleteModule,
+submitModule
 } from '../controllers/educator.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -117,6 +122,13 @@ router.get('/exams', getAllExams);
 router.put('/exams/:examId', editexams);
 router.get('/exams/:examId', getExamById);
 router.delete('/exams/:examId', deleteExam);
+
+// ✅ Module routes
+router.get('/courses/:courseId/modules', getModules);
+router.post('/courses/:courseId/modules', createModule);
+router.put('/modules/:moduleId', editModule);
+router.delete('/modules/:moduleId', deleteModule);
+router.post('/modules/:moduleId/submit', submitModule);
 
 
 // ✅ Live class scheduling

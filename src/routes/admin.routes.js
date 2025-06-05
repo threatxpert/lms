@@ -16,7 +16,9 @@ import {
   deleteUser,
   getAllPendingExamsFromEducators,
   getAllPendingCourseMaterials,
-  getAllPendingLiveClasses
+  getAllPendingLiveClasses,
+  getAllPendingModules,
+  reviewModule
 } from '../controllers/admin.controller.js';
 import { authenticate, restrictTo, isThreatXpertAdmin } from '../middleware/auth.js';
 
@@ -50,5 +52,7 @@ router.put('/courses/:courseId/review', reviewCourse);
 router.put('/materials/:materialId/review', reviewMaterial);
 router.put('/exams/:examId/review', reviewExam);
 router.put('/live-classes/:classId/review', reviewLiveClass);
+router.put('/modules/:moduleId/review', reviewModule);
+router.get('/pending-modules', getAllPendingModules);
 
 export default router;

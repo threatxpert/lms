@@ -5,6 +5,7 @@ import { CartItem } from '../models/cart.js';
 import { CourseMaterial } from '../models/courseMaterial.js';
 import { Exam, ExamAttempt, ExamQuestion } from '../models/exam.js';
 import { LiveClass, ClassAttendance } from '../models/liveClass.js';
+import { Module } from '../models/module.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { sequelize } from '../config/database.js';
@@ -822,6 +823,41 @@ const enrollInCourse = async (req, res, next) => {
   }
 };
 
+/**
+ * Get modules for a course (approved/published only)
+ * @route GET /api/student/courses/:courseId/modules
+ */
+const getCourseModules = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const userId = req.user.id;
+
+    // Check if user is enrolled in the course
+    const enrollment = await CourseEnrollment.findOne({
+      where: { userId, courseId }
+    });
+
+    if (!enrollment) {
+      return next(new ApiError(403, 'You are not enrolled in this course'));
+    }
+
+    // Get only published modules
+    const modules = await Module.findAll({
+      where: {
+        courseId,
+        status: 'published'
+      },
+      order: [['order', 'ASC']]
+    });
+
+    sendResponse(res, 200, 'Course modules retrieved successfully', {
+      modules
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Helper functions for dates
 const isSameDay = (date1, date2) => {
   return (
@@ -865,5 +901,6 @@ export {
   startExam,
   submitExam,
   updateCourseProgress,
-  enrollInCourse
+  enrollInCourse,
+  getCourseModules
 };

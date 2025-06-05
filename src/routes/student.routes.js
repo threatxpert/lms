@@ -14,7 +14,8 @@ import {
   startExam,
   submitExam,
   updateCourseProgress,
-  enrollInCourse
+  enrollInCourse,
+  getCourseModules
 } from '../controllers/student.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -40,6 +41,9 @@ router.get('/enrolled-courses', getEnrolledCourses);
 router.get('/courses/:courseId/materials', getCourseMaterials);
 router.get('/courses/:courseId/exams', getCourseExams);
 router.get('/courses/:courseId/live-classes', getCourseLiveClasses);
+
+// Course modules
+router.get('/courses/:courseId/modules', getCourseModules);
 
 // Live classes
 router.post('/live-classes/:classId/register', registerForLiveClass);

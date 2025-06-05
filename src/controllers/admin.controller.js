@@ -5,6 +5,7 @@ import { Exam, ExamQuestion } from '../models/exam.js';
 import { LiveClass } from '../models/liveClass.js';
 import { Order } from '../models/order.js';
 import { CourseEnrollment } from '../models/courseEnrollment.js';
+import { Module } from '../models/module.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { sequelize } from '../config/database.js';
@@ -926,6 +927,94 @@ const getAllPendingCourseMaterials = async (req, res, next) => {
   }
 };
 
+/**
+ * Get all pending modules
+ * @route GET /api/admin/pending-modules
+ */
+const getAllPendingModules = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows: modules } = await Module.findAndCountAll({
+      where: { status: 'pending' },
+      include: [
+        {
+          model: Course,
+          attributes: ['id', 'title'],
+          include: [
+            {
+              model: User,
+              as: 'creator',
+              attributes: ['id', 'name', 'email', 'role']
+            }
+          ]
+        }
+      ],
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
+
+    const totalPages = Math.ceil(count / limit);
+
+    sendResponse(res, 200, 'Pending modules retrieved successfully', {
+      modules,
+      pagination: {
+        totalItems: count,
+        totalPages,
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Approve or reject a module
+ * @route PUT /api/admin/modules/:moduleId/review
+ */
+const reviewModule = async (req, res, next) => {
+  try {
+    const { moduleId } = req.params;
+    const { approved, rejectionReason } = req.body;
+    const adminId = req.user.id;
+
+    // Find module by ID
+    const module = await Module.findOne({
+      where: { id: moduleId, status: 'pending' }
+    });
+
+    if (!module) {
+      return next(new ApiError(404, 'Pending module not found'));
+    }
+
+    // Update module status
+    if (approved) {
+      module.status = 'published';
+      module.approvedBy = adminId;
+      module.rejectionReason = null;
+    } else {
+      module.status = 'rejected';
+      module.rejectionReason = rejectionReason || 'Module rejected by admin';
+    }
+
+    // Save changes
+    await module.save();
+
+    // Send response
+    sendResponse(
+      res,
+      200,
+      `Module ${approved ? 'approved' : 'rejected'} successfully`
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getDashboard,
   getUsers,
@@ -943,5 +1032,7 @@ export {
   deleteUser,
   getAllPendingExamsFromEducators,
   getAllPendingLiveClasses,
-  getAllPendingCourseMaterials
+  getAllPendingCourseMaterials,
+  getAllPendingModules,
+  reviewModule
 };
