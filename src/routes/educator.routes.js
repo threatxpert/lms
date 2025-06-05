@@ -31,7 +31,8 @@ getModules,
 createModule,
 editModule,
 deleteModule,
-submitModule
+submitModule,
+viewExamScores
 } from '../controllers/educator.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
@@ -122,6 +123,7 @@ router.get('/exams', getAllExams);
 router.put('/exams/:examId', editexams);
 router.get('/exams/:examId', getExamById);
 router.delete('/exams/:examId', deleteExam);
+router.get('/exams/:examId/scores', viewExamScores);
 
 // ✅ Module routes
 router.get('/courses/:courseId/modules', getModules);

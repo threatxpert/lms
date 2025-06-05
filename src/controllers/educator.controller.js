@@ -1333,6 +1333,53 @@ const getModules = async (req, res, next) => {
   }
 };
 
+/**
+ * View scores of all students for a specific exam
+ * @route GET /api/educator/exams/:examId/scores
+ */
+const viewExamScores = async (req, res, next) => {
+  try {
+    const { examId } = req.params;
+    const userId = req.user.id;
+
+    // Find the exam and ensure educator is the creator
+    const exam = await Exam.findOne({
+      where: { id: examId, createdBy: userId },
+    });
+
+    if (!exam) {
+      return next(new ApiError(404, 'Exam not found or unauthorized'));
+    }
+
+    // Get all completed attempts with student info
+    const attempts = await exam.getExamAttempts({
+      where: { status: 'completed' },
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'name', 'email'],
+        },
+      ],
+      order: [['createdAt', 'DESC']],
+    });
+
+    // Format response
+    const scores = attempts.map(attempt => ({
+      attemptId: attempt.id,
+      student: attempt.User,
+      score: attempt.score,
+      totalMarks: exam.totalMarks,
+      passed: attempt.score >= exam.passingScore,
+      submittedAt: attempt.endTime,
+      answers: attempt.answers,
+    }));
+
+    sendResponse(res, 200, 'Exam scores retrieved successfully', { scores });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   getProfile,
   updateProfile,
@@ -1363,5 +1410,6 @@ export {
   submitModule,
   editModule,
   deleteModule,
-  getModules
+  getModules,
+  viewExamScores
 };
