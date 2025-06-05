@@ -588,9 +588,9 @@ const startExam = async (req, res, next) => {
       }
     });
     
-    if (existingAttempt) {
-      return next(new ApiError(400, 'You already have an exam in progress'));
-    }
+    // if (existingAttempt) {
+    //   return next(new ApiError(400, 'You already have an exam in progress'));
+    // }
     
     // Create a new attempt
     const attempt = await ExamAttempt.create({
