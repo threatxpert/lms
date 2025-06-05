@@ -64,6 +64,22 @@ Course.init({
   enrollmentCount: {
     type: DataTypes.INTEGER,
     defaultValue: 0
+  },
+  videoLink: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  level: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  category: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  tags: {
+    type: DataTypes.JSONB, // Use JSONB for arrays in Postgres
+    allowNull: true
   }
 }, {
   sequelize,

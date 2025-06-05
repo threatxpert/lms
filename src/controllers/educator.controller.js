@@ -194,7 +194,8 @@ const createCourse = async (req, res, next) => {
         videoLink,
         level,
         category,
-        tags,
+        
+        tags: tags ? JSON.stringify(tags) : null,
         creatorId: userId,
         status: 'draft'
       },

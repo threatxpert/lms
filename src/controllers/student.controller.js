@@ -159,21 +159,31 @@ const getCourses = async (req, res, next) => {
           as: 'creator',
           attributes: ['id', 'name', 'email']
         }
-        // REMOVE CourseEnrollment from here!
       ],
-      attributes: {
-        include: [
-          [
-            sequelize.literal(`(
-              SELECT COUNT(*)
+      attributes: [
+        'id',
+        'title',
+        'description',
+        'price',
+        'duration',
+        'thumbnail',
+        'enrollmentCount',
+        'createdAt',
+        'videoLink',   // <-- add this
+        'level',       // <-- add this
+        'category',    // <-- add this
+        'tags',        // <-- add this
+        // If you use a subquery for enrollmentCount, add it here as well
+        [
+          sequelize.literal(`(
+            SELECT COUNT(*)
             FROM course_enrollments AS "CourseEnrollments"
-              WHERE
-                "CourseEnrollments"."courseId" = "Course"."id"
-            )`),
-            'enrollmentCount' // <-- Change alias here
-          ]
+            WHERE
+              "CourseEnrollments"."courseId" = "Course"."id"
+          )`),
+          'enrollmentCount'
         ]
-      },
+      ],
       limit,
       offset,
       order: [['createdAt', 'DESC']]
