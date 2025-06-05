@@ -307,7 +307,7 @@ const getCourses = async (req, res, next) => {
     const userId = req.user.id;
     // Find courses by creator ID
     const courses = await Course.findAll({
-      where: { creatorId: userId },
+      // where: { creatorId: userId },
       attributes: [
         'id',
         'title',
