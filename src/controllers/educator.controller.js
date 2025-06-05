@@ -317,10 +317,18 @@ const getCourses = async (req, res, next) => {
         'thumbnail',
         'enrollmentCount',
         'createdAt',
-        'videoLink',   // <-- add this
-        'level',       // <-- add this
-        'category',    // <-- add this
-        'tags'         // <-- add this
+        'videoLink',
+        'level',
+        'category',
+        'tags',
+        'status'
+      ],
+      include: [
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['name', 'email']
+        }
       ],
       order: [['createdAt', 'DESC']]
     });
