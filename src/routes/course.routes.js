@@ -1,10 +1,12 @@
 import express from 'express';
 import { Course } from '../models/course.js';
+import { User } from '../models/user.js';
 import { CourseMaterial } from '../models/courseMaterial.js';
 import { Exam, ExamQuestion } from '../models/exam.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { authenticate } from '../middleware/auth.js';
+import { Op } from 'sequelize';
 
 const router = express.Router();
 
@@ -34,6 +36,13 @@ router.get('/', async (req, res, next) => {
         ...searchCondition,
         status: 'published'
       },
+      include: [
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['id', 'name', 'email']
+        }
+      ],
       attributes: [
         'id', 
         'title', 
@@ -42,7 +51,9 @@ router.get('/', async (req, res, next) => {
         'duration', 
         'thumbnail', 
         'enrollmentCount', 
-        'createdAt'
+        'createdAt',
+        'level',
+        'category'
       ],
       limit,
       offset,

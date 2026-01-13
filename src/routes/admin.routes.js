@@ -1,5 +1,5 @@
 import express from 'express';
-import { 
+import {
   getDashboard,
   getUsers,
   getUser,
@@ -20,6 +20,7 @@ import {
   getAllPendingModules,
   reviewModule
 } from '../controllers/admin.controller.js';
+import { getPendingEbooks, reviewEbook } from '../controllers/ebook.controller.js';
 import { authenticate, restrictTo, isThreatXpertAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -54,5 +55,9 @@ router.put('/exams/:examId/review', reviewExam);
 router.put('/live-classes/:classId/review', reviewLiveClass);
 router.put('/modules/:moduleId/review', reviewModule);
 router.get('/pending-modules', getAllPendingModules);
+
+// Ebook approval routes
+router.get('/pending-ebooks', getPendingEbooks);
+router.put('/ebooks/:id/review', reviewEbook);
 
 export default router;

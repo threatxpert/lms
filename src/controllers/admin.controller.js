@@ -10,6 +10,7 @@ import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { sequelize } from '../config/database.js';
 import { logger } from '../utils/logger.js';
+import { Op } from 'sequelize';
 
 /**
  * Get admin dashboard data
@@ -17,6 +18,7 @@ import { logger } from '../utils/logger.js';
  */
 const getDashboard = async (req, res, next) => {
   try {
+    logger.info('Admin dashboard data requested by user: ' + req.user.id);
     // Get user counts
     const totalStudents = await User.count({ where: { role: 'student' } });
     const totalEducators = await User.count({ where: { role: 'educator' } });
@@ -43,6 +45,8 @@ const getDashboard = async (req, res, next) => {
       where: { status: 'completed' } 
     });
     
+    logger.debug(`Dashboard stats: Students: ${totalStudents}, Educators: ${totalEducators}, Courses: ${totalCourses}`);
+
     // Get recent enrollments
     const recentEnrollments = await CourseEnrollment.findAll({
       include: [
@@ -89,6 +93,7 @@ const getDashboard = async (req, res, next) => {
       }
     });
   } catch (error) {
+    logger.error('Dashboard error: ' + error.message);
     next(error);
   }
 };
@@ -101,6 +106,8 @@ const getUsers = async (req, res, next) => {
   try {
     const { role, page = 1, limit = 10, search = '' } = req.query;
     const offset = (page - 1) * limit;
+    
+    logger.info(`Fetching users with filters - role: ${role}, page: ${page}, search: ${search}`);
     
     // Build where condition
     let whereCondition = {};
@@ -130,6 +137,8 @@ const getUsers = async (req, res, next) => {
     // Calculate total pages
     const totalPages = Math.ceil(count / limit);
     
+    logger.debug(`Found ${count} users matching criteria`);
+    
     // Send response
     sendResponse(res, 200, 'Users retrieved successfully', {
       users: users.map(user => user.getProfile()),
@@ -141,6 +150,7 @@ const getUsers = async (req, res, next) => {
       }
     });
   } catch (error) {
+    logger.error(`Error fetching users: ${error.message}`);
     next(error);
   }
 };
@@ -906,12 +916,12 @@ const getAllPendingCourseMaterials = async (req, res, next) => {
           ]
         }
       ],
-      limit,
-      offset,
+      limit: parseInt(limit),
+      offset: parseInt(offset),
       order: [['createdAt', 'DESC']]
     });
 
-    const totalPages = Math.ceil(count / limit);
+    const totalPages = Math.ceil(count / parseInt(limit));
 
     sendResponse(res, 200, 'Pending course materials retrieved successfully', {
       materials,
@@ -923,6 +933,7 @@ const getAllPendingCourseMaterials = async (req, res, next) => {
       }
     });
   } catch (error) {
+    logger.error('getAllPendingCourseMaterials error:', error);
     next(error);
   }
 };
@@ -951,12 +962,12 @@ const getAllPendingModules = async (req, res, next) => {
           ]
         }
       ],
-      limit,
-      offset,
+      limit: parseInt(limit),
+      offset: parseInt(offset),
       order: [['createdAt', 'DESC']]
     });
 
-    const totalPages = Math.ceil(count / limit);
+    const totalPages = Math.ceil(count / parseInt(limit));
 
     sendResponse(res, 200, 'Pending modules retrieved successfully', {
       modules,
@@ -968,6 +979,7 @@ const getAllPendingModules = async (req, res, next) => {
       }
     });
   } catch (error) {
+    logger.error('getAllPendingModules error:', error);
     next(error);
   }
 };

@@ -11,7 +11,7 @@ const sequelize = new Sequelize(DATABASE_URL, {
   protocol: 'postgres',
   logging: msg => logger.debug(msg),
   dialectOptions: {
-    ssl: NODE_ENV === 'production' || true ? {
+    ssl: NODE_ENV === 'production' ? {
       require: true,
       rejectUnauthorized: false, // for self-signed certs or Render
     } : false

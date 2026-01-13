@@ -51,6 +51,11 @@ CourseEnrollment.init({
     type: DataTypes.DATE,
     allowNull: true
   },
+  certificateVerificationCode: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    unique: true
+  },
   streak: {
     type: DataTypes.INTEGER,
     defaultValue: 0

@@ -9,6 +9,8 @@ import { Module } from '../models/module.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendResponse } from '../utils/sendResponse.js';
 import { sequelize } from '../config/database.js';
+import { logger } from '../utils/logger.js';
+import { Op } from 'sequelize';
 
 /**
  * Update student profile
@@ -19,112 +21,78 @@ const updateProfile = async (req, res, next) => {
     const { name, education, skills, achievements } = req.body;
     const userId = req.user.id;
     
-    // Find user by ID
+    logger.info(`Profile update requested for student: ${userId}`);
+    
     const user = await User.findByPk(userId);
     
     if (!user) {
+      logger.warn(`Profile update failed - User not found: ${userId}`);
       return next(new ApiError(404, 'User not found'));
     }
     
-    // Update user fields
     if (name) user.name = name;
-    if (education) user.education = education;
-    if (skills) user.skills = skills;
-    if (achievements) user.achievements = achievements;
+    if (education !== undefined) user.education = education;
+    if (skills !== undefined) user.skills = skills;
+    if (achievements !== undefined) user.achievements = achievements;
     
-    // Save changes
     await user.save();
     
-    // Send response
+    logger.info(`Profile updated successfully for user: ${userId}`);
+    
     sendResponse(res, 200, 'Profile updated successfully', {
       user: user.getProfile()
     });
   } catch (error) {
+    logger.error(`Profile update error: ${error.message}`);
     next(error);
   }
 };
 
 /**
- * Get student dashboard data
+ * Get student dashboard
  * @route GET /api/student/dashboard
  */
 const getDashboard = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    
-    // Get enrollment data
+
+    // Get enrollments
     const enrollments = await CourseEnrollment.findAll({
       where: { userId },
-      include: [{ model: Course }],
-      limit: 5,
-      order: [['lastAccessedAt', 'DESC']]
-    });
-    
-    // Get upcoming live classes
-    const now = new Date();
-    const upcomingClasses = await LiveClass.findAll({
       include: [
-        { 
-          model: Course,
-          include: [
-            { 
-              model: CourseEnrollment,
-              where: { userId },
-              required: true
-            }
-          ]
-        }
-      ],
-      where: {
-        scheduledDate: { [Op.gt]: now },
-        status: 'approved'
-      },
-      limit: 5,
-      order: [['scheduledDate', 'ASC']]
-    });
-    
-    // Get pending exams
-    const pendingExams = await Exam.findAll({
-      include: [
-        { 
-          model: Course,
-          include: [
-            { 
-              model: CourseEnrollment,
-              where: { userId },
-              required: true
-            }
-          ]
-        },
         {
-          model: ExamAttempt,
-          where: { userId },
-          required: false
+          model: Course,
+          as: 'course',
+          attributes: ['id', 'title', 'thumbnail', 'duration']
         }
       ],
-      where: {
-        status: 'approved'
-      },
+      order: [['lastAccessedAt', 'DESC']],
       limit: 5
     });
-    
-    // Calculate streak
-    const userWithEnrollments = await User.findByPk(userId, {
-      include: [{ model: CourseEnrollment }]
+
+    // Get completed courses count
+    const completedCoursesCount = await CourseEnrollment.count({
+      where: {
+        userId,
+        completionPercentage: 100
+      }
     });
-    
-    const streak = userWithEnrollments.CourseEnrollments.reduce((max, enrollment) => {
-      return Math.max(max, enrollment.streak);
-    }, 0);
-    
-    // Send response
+
+    // Get certificates count
+    const certificatesCount = await CourseEnrollment.count({
+      where: {
+        userId,
+        certificateIssued: true
+      }
+    });
+
     sendResponse(res, 200, 'Dashboard data retrieved successfully', {
       enrollments,
-      upcomingClasses,
-      pendingExams,
-      streak
+      completedCoursesCount,
+      certificatesCount
     });
   } catch (error) {
+    logger.error(`Dashboard error: ${error.message}`);
     next(error);
   }
 };
@@ -136,9 +104,10 @@ const getDashboard = async (req, res, next) => {
 const getCourses = async (req, res, next) => {
   try {
     const { page = 1, limit = 10, search = '' } = req.query;
-    const offset = (page - 1) * limit;
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const offset = (pageNum - 1) * limitNum;
 
-    // Build search condition
     const searchCondition = search 
       ? { 
           [Op.or]: [
@@ -148,7 +117,6 @@ const getCourses = async (req, res, next) => {
         }
       : {};
 
-    // Find published courses with instructor details and enroll count
     const { count, rows: courses } = await Course.findAndCountAll({
       where: {
         ...searchCondition,
@@ -170,37 +138,25 @@ const getCourses = async (req, res, next) => {
         'thumbnail',
         'enrollmentCount',
         'createdAt',
-        'videoLink',   // <-- add this
-        'level',       // <-- add this
-        'category',    // <-- add this
-        'tags',        // <-- add this
-        // If you use a subquery for enrollmentCount, add it here as well
-        [
-          sequelize.literal(`(
-            SELECT COUNT(*)
-            FROM course_enrollments AS "CourseEnrollments"
-            WHERE
-              "CourseEnrollments"."courseId" = "Course"."id"
-          )`),
-          'enrollmentCount'
-        ]
+        'videoLink',
+        'level',
+        'category',
+        'tags'
       ],
-      limit,
-      offset,
+      limit: limitNum,
+      offset: offset,
       order: [['createdAt', 'DESC']]
     });
 
-    // Calculate total pages
-    const totalPages = Math.ceil(count / limit);
+    const totalPages = Math.ceil(count / limitNum);
 
-    // Send response
     sendResponse(res, 200, 'Courses retrieved successfully', {
       courses,
       pagination: {
         totalItems: count,
         totalPages,
-        currentPage: parseInt(page),
-        itemsPerPage: parseInt(limit)
+        currentPage: pageNum,
+        itemsPerPage: limitNum
       }
     });
   } catch (error) {
@@ -216,38 +172,35 @@ const addToCart = async (req, res, next) => {
   try {
     const { courseId } = req.body;
     const userId = req.user.id;
-    
-    // Check if course exists and is published
+
     const course = await Course.findOne({
       where: { id: courseId, status: 'published' }
     });
-    
+
     if (!course) {
-      return next(new ApiError(404, 'Course not found or not available'));
+      return next(new ApiError(404, 'Course not found'));
     }
-    
-    // Check if user is already enrolled in the course
+
+    // Check if already in cart
+    const existing = await CartItem.findOne({
+      where: { userId, courseId }
+    });
+
+    if (existing) {
+      return next(new ApiError(400, 'Course already in cart'));
+    }
+
+    // Check if already enrolled
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
-    
+
     if (enrollment) {
-      return next(new ApiError(400, 'You are already enrolled in this course'));
+      return next(new ApiError(400, 'Already enrolled in this course'));
     }
-    
-    // Check if course is already in cart
-    const cartItem = await CartItem.findOne({
-      where: { userId, courseId }
-    });
-    
-    if (cartItem) {
-      return next(new ApiError(400, 'Course is already in your cart'));
-    }
-    
-    // Add course to cart
+
     await CartItem.create({ userId, courseId });
-    
-    // Send response
+
     sendResponse(res, 201, 'Course added to cart successfully');
   } catch (error) {
     next(error);
@@ -261,23 +214,20 @@ const addToCart = async (req, res, next) => {
 const getCart = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    
-    // Find cart items with course details
+
     const cartItems = await CartItem.findAll({
       where: { userId },
-      include: [{ model: Course }],
+      include: [
+        {
+          model: Course,
+          attributes: ['id', 'title', 'description', 'price', 'thumbnail', 'duration']
+        }
+      ],
       order: [['addedAt', 'DESC']]
     });
-    
-    // Calculate total price
-    const totalPrice = cartItems.reduce((sum, item) => {
-      return sum + Number(item.Course.price);
-    }, 0);
-    
-    // Send response
-    sendResponse(res, 200, 'Cart items retrieved successfully', {
-      cartItems,
-      totalPrice
+
+    sendResponse(res, 200, 'Cart retrieved successfully', {
+      items: cartItems
     });
   } catch (error) {
     next(error);
@@ -292,20 +242,17 @@ const removeFromCart = async (req, res, next) => {
   try {
     const { courseId } = req.params;
     const userId = req.user.id;
-    
-    // Find cart item
+
     const cartItem = await CartItem.findOne({
       where: { userId, courseId }
     });
-    
+
     if (!cartItem) {
       return next(new ApiError(404, 'Course not found in cart'));
     }
-    
-    // Remove cart item
+
     await cartItem.destroy();
-    
-    // Send response
+
     sendResponse(res, 200, 'Course removed from cart successfully');
   } catch (error) {
     next(error);
@@ -335,10 +282,10 @@ const getEnrolledCourses = async (req, res, next) => {
             'thumbnail',
             'enrollmentCount',
             'createdAt',
-            'videoLink',   // <-- add this
-            'level',       // <-- add this
-            'category',    // <-- add this
-            'tags'         // <-- add this
+            'videoLink',
+            'level',
+            'category',
+            'tags'
           ],
           include: [
             {
@@ -368,26 +315,23 @@ const getCourseMaterials = async (req, res, next) => {
   try {
     const { courseId } = req.params;
     const userId = req.user.id;
-    
-    // Check if user is enrolled in the course
+
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
-    
+
     if (!enrollment) {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
-    
-    // Find course materials
+
     const materials = await CourseMaterial.findAll({
-      where: { 
+      where: {
         courseId,
         status: 'approved'
       },
-      order: [['order', 'ASC']]
+      order: [['createdAt', 'DESC']]
     });
-    
-    // Send response
+
     sendResponse(res, 200, 'Course materials retrieved successfully', {
       materials
     });
@@ -404,37 +348,32 @@ const getCourseExams = async (req, res, next) => {
   try {
     const { courseId } = req.params;
     const userId = req.user.id;
-    
-    // Check if user is enrolled in the course
+
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
-    
+
     if (!enrollment) {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
-    
-    // Find exams with questions and user attempts
+
     const exams = await Exam.findAll({
-      where: { 
+      where: {
         courseId,
         status: 'approved'
       },
       include: [
         {
-          model: ExamQuestion,
-          order: [['order', 'ASC']]
-        },
-        {
           model: ExamAttempt,
+          as: 'ExamAttempts',
           where: { userId },
-          required: false
+          required: false,
+          attributes: ['id', 'score', 'status', 'startTime', 'endTime']
         }
       ],
-      order: [['createdAt', 'ASC']]
+      order: [['createdAt', 'DESC']]
     });
-    
-    // Send response
+
     sendResponse(res, 200, 'Course exams retrieved successfully', {
       exams
     });
@@ -451,46 +390,33 @@ const getCourseLiveClasses = async (req, res, next) => {
   try {
     const { courseId } = req.params;
     const userId = req.user.id;
-    
-    // Check if user is enrolled in the course
+
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
-    
+
     if (!enrollment) {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
-    
-    // Find live classes with attendance records
-    const now = new Date();
+
     const liveClasses = await LiveClass.findAll({
-      where: { 
+      where: {
         courseId,
         status: 'approved'
       },
       include: [
         {
           model: ClassAttendance,
+          as: 'attendances',
           where: { userId },
           required: false
         }
       ],
       order: [['scheduledDate', 'ASC']]
     });
-    
-    // Split into upcoming and past classes
-    const upcomingClasses = liveClasses.filter(
-      cls => new Date(cls.scheduledDate) > now
-    );
-    
-    const pastClasses = liveClasses.filter(
-      cls => new Date(cls.scheduledDate) <= now
-    );
-    
-    // Send response
+
     sendResponse(res, 200, 'Course live classes retrieved successfully', {
-      upcomingClasses,
-      pastClasses
+      liveClasses
     });
   } catch (error) {
     next(error);
@@ -498,53 +424,40 @@ const getCourseLiveClasses = async (req, res, next) => {
 };
 
 /**
- * Register for a live class
+ * Register for live class
  * @route POST /api/student/live-classes/:classId/register
  */
 const registerForLiveClass = async (req, res, next) => {
   try {
     const { classId } = req.params;
     const userId = req.user.id;
-    
-    // Find live class
-    const liveClass = await LiveClass.findByPk(classId);
-    
-    if (!liveClass || liveClass.status !== 'approved') {
-      return next(new ApiError(404, 'Live class not found or not available'));
+
+    const liveClass = await LiveClass.findByPk(classId, {
+      include: [{ model: Course }]
+    });
+
+    if (!liveClass) {
+      return next(new ApiError(404, 'Live class not found'));
     }
-    
-    // Check if class is in the future
-    const now = new Date();
-    if (new Date(liveClass.scheduledDate) <= now) {
-      return next(new ApiError(400, 'Cannot register for past classes'));
-    }
-    
-    // Check if user is enrolled in the course
+
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId: liveClass.courseId }
     });
-    
+
     if (!enrollment) {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
-    
-    // Check if already registered
-    const attendance = await ClassAttendance.findOne({
+
+    const existing = await ClassAttendance.findOne({
       where: { userId, liveClassId: classId }
     });
-    
-    if (attendance) {
-      return next(new ApiError(400, 'You are already registered for this class'));
+
+    if (existing) {
+      return next(new ApiError(400, 'Already registered for this live class'));
     }
-    
-    // Register for class
-    await ClassAttendance.create({
-      userId,
-      liveClassId: classId,
-      attendanceStatus: 'registered'
-    });
-    
-    // Send response
+
+    await ClassAttendance.create({ userId, liveClassId: classId });
+
     sendResponse(res, 201, 'Registered for live class successfully');
   } catch (error) {
     next(error);
@@ -552,80 +465,56 @@ const registerForLiveClass = async (req, res, next) => {
 };
 
 /**
- * Start an exam
+ * Start exam
  * @route POST /api/student/exams/:examId/start
  */
 const startExam = async (req, res, next) => {
   try {
     const { examId } = req.params;
     const userId = req.user.id;
-    
-    // Find exam
-    const exam = await Exam.findOne({
-      where: { id: examId, status: 'approved' },
-      include: [{ model: ExamQuestion, order: [['order', 'ASC']] }]
+
+    const exam = await Exam.findByPk(examId, {
+      include: [
+        {
+          model: ExamQuestion
+        }
+      ],
+      order: [[ExamQuestion, 'order', 'ASC']]
     });
-    
+
     if (!exam) {
-      return next(new ApiError(404, 'Exam not found or not available'));
+      return next(new ApiError(404, 'Exam not found'));
     }
-    
-    // Check if user is enrolled in the course
+
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId: exam.courseId }
     });
-    
+
     if (!enrollment) {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
-    
-    // Check if exam is already in progress
+
     const existingAttempt = await ExamAttempt.findOne({
-      where: { 
-        userId, 
-        examId,
-        status: 'in_progress'
-      }
+      where: { examId, userId, status: 'in_progress' }
     });
-    
-    // if (existingAttempt) {
-    //   return next(new ApiError(400, 'You already have an exam in progress'));
-    // }
-    
-    // Create a new attempt
+
+    if (existingAttempt) {
+      return sendResponse(res, 200, 'Exam already started', {
+        attempt: existingAttempt,
+        exam
+      });
+    }
+
     const attempt = await ExamAttempt.create({
-      userId,
       examId,
+      userId,
       startTime: new Date(),
       status: 'in_progress'
     });
-    
-    // Prepare questions without correct answers
-    const questions = exam.ExamQuestions.map(q => {
-      const { id, questionText, questionType, options, marks, order } = q;
-      return { id, questionText, questionType, options, marks, order };
-    });
-    
-    // Send response
+
     sendResponse(res, 201, 'Exam started successfully', {
-      attempt: {
-        id: attempt.id,
-        startTime: attempt.startTime,
-        duration: exam.duration
-      },
-      exam: {
-        id: exam.id,
-        title: exam.title,
-        description: exam.description,
-        duration: exam.duration,
-        totalMarks: exam.totalMarks,
-        examType: exam.examType,
-        isProctored: exam.isProctored,
-        requiresScreenSharing: exam.requiresScreenSharing,
-        requiresMicrophone: exam.requiresMicrophone,
-        requiresCamera: exam.requiresCamera
-      },
-      questions
+      attempt,
+      exam
     });
   } catch (error) {
     next(error);
@@ -633,95 +522,75 @@ const startExam = async (req, res, next) => {
 };
 
 /**
- * Submit an exam
+ * Submit exam
  * @route POST /api/student/exams/:examId/submit
  */
 const submitExam = async (req, res, next) => {
   try {
     const { examId } = req.params;
-    const { attemptId, answers } = req.body;
+    const { answers } = req.body;
     const userId = req.user.id;
-    
-    // Find the attempt
-    const attempt = await ExamAttempt.findOne({
-      where: { 
-        id: attemptId,
-        userId, 
-        examId,
-        status: 'in_progress'
-      }
-    });
-    
-    if (!attempt) {
-      return next(new ApiError(404, 'Active exam attempt not found'));
-    }
-    
-    // Get the exam with questions and correct answers
-    const exam = await Exam.findOne({
-      where: { id: examId },
-      include: [{ model: ExamQuestion }]
-    });
-    
-    // Calculate score (basic implementation - can be expanded for coding questions)
-    let score = 0;
-    const questionsMap = {};
-    
-    exam.ExamQuestions.forEach(q => {
-      questionsMap[q.id] = q;
-    });
-    
-    // Score MCQ and short answer questions
-    for (const [questionId, answer] of Object.entries(answers)) {
-      const question = questionsMap[questionId];
-      
-      if (!question) continue;
-      
-      if (question.questionType === 'mcq') {
-        // For MCQ, check if selected options match correct options
-        const correctOptions = Array.isArray(question.correctAnswer) ? question.correctAnswer : [question.correctAnswer];
-        const selectedOptions = Array.isArray(answer) ? answer : [answer];
 
-        if (
-          Array.isArray(selectedOptions) &&
-          Array.isArray(correctOptions) &&
-          JSON.stringify([...selectedOptions].sort()) === JSON.stringify([...correctOptions].sort())
-        ) {
-          score += question.marks;
+    const attempt = await ExamAttempt.findOne({
+      where: { examId, userId, status: 'in_progress' },
+      include: [
+        {
+          model: Exam,
+          include: [{ model: ExamQuestion }]
         }
-      } else if (question.questionType === 'short_answer') {
-        // For short answer, check if answer contains keywords (simplified)
-        const correctAnswer = question.correctAnswer.toLowerCase();
-        const userAnswer = answer.toLowerCase();
-        
-        if (userAnswer.includes(correctAnswer)) {
-          score += question.marks;
-        }
-      }
-      // Coding questions would require more complex evaluation
+      ]
+    });
+
+    if (!attempt) {
+      return next(new ApiError(404, 'Exam attempt not found'));
     }
-    
-    // Update the attempt
-    attempt.endTime = new Date();
+
+    const questions = attempt.Exam.ExamQuestions;
+    let score = 0;
+    let totalMarks = 0;
+
+    questions.forEach((question) => {
+      totalMarks += question.marks;
+      const userAnswer = answers[question.id];
+      if (userAnswer === question.correctAnswer) {
+        score += question.marks;
+      }
+    });
+
+    attempt.answers = answers;
     attempt.score = score;
     attempt.status = 'completed';
-    attempt.answers = answers;
+    attempt.endTime = new Date();
     await attempt.save();
-    
-    // Calculate percentage score
-    const percentageScore = (score / exam.totalMarks) * 100;
-    const passed = percentageScore >= exam.passingScore;
-    
-    // Send response
+
     sendResponse(res, 200, 'Exam submitted successfully', {
-      score,
-      totalMarks: exam.totalMarks,
-      percentageScore,
-      passed,
-      passingScore: exam.passingScore
+      attempt: {
+        id: attempt.id,
+        score,
+        totalMarks,
+        percentage: (score / totalMarks) * 100
+      }
     });
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * Helper functions for date comparison
+ */
+const isSameDay = (date1, date2) => {
+  return date1.getFullYear() === date2.getFullYear() &&
+         date1.getMonth() === date2.getMonth() &&
+         date1.getDate() === date2.getDate();
+};
+
+const isDayAfter = (date1, date2) => {
+  const day1 = new Date(date1.getFullYear(), date1.getMonth(), date1.getDate());
+  const day2 = new Date(date2.getFullYear(), date2.getMonth(), date2.getDate());
+  const diffTime = day1 - day2;
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays === 1;
 };
 
 /**
@@ -734,7 +603,6 @@ const updateCourseProgress = async (req, res, next) => {
     const { materialId, completionPercentage } = req.body;
     const userId = req.user.id;
     
-    // Find enrollment
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
@@ -743,7 +611,6 @@ const updateCourseProgress = async (req, res, next) => {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
     
-    // Update progress
     enrollment.completionPercentage = completionPercentage;
     enrollment.lastAccessedAt = new Date();
     
@@ -752,15 +619,11 @@ const updateCourseProgress = async (req, res, next) => {
     const today = new Date();
     
     if (!lastStreakDate || !isSameDay(lastStreakDate, today)) {
-      // Update streak only if it's a new day
       if (lastStreakDate && isDayAfter(today, lastStreakDate)) {
-        // Consecutive day
         enrollment.streak += 1;
       } else if (!lastStreakDate) {
-        // First day
         enrollment.streak = 1;
       } else {
-        // Streak broken
         enrollment.streak = 1;
       }
       
@@ -769,7 +632,6 @@ const updateCourseProgress = async (req, res, next) => {
     
     await enrollment.save();
     
-    // Send response
     sendResponse(res, 200, 'Progress updated successfully', {
       completionPercentage,
       streak: enrollment.streak
@@ -788,7 +650,6 @@ const enrollInCourse = async (req, res, next) => {
     const { courseId } = req.params;
     const userId = req.user.id;
 
-    // Check if course exists and is published
     const course = await Course.findOne({
       where: { id: courseId, status: 'published' }
     });
@@ -796,7 +657,6 @@ const enrollInCourse = async (req, res, next) => {
       return next(new ApiError(404, 'Course not found or not available'));
     }
 
-    // Check if already enrolled
     const existing = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
@@ -804,7 +664,6 @@ const enrollInCourse = async (req, res, next) => {
       return next(new ApiError(400, 'Already enrolled in this course'));
     }
 
-    // Enroll student
     await CourseEnrollment.create({
       userId,
       courseId,
@@ -813,8 +672,7 @@ const enrollInCourse = async (req, res, next) => {
       streak: 0
     });
 
-    // Increment enroll count
-    course.enrollCount = (course.enrollCount || 0) + 1;
+    course.enrollmentCount = (course.enrollmentCount || 0) + 1;
     await course.save();
 
     sendResponse(res, 201, 'Enrolled in course successfully');
@@ -832,7 +690,6 @@ const getCourseModules = async (req, res, next) => {
     const { courseId } = req.params;
     const userId = req.user.id;
 
-    // Check if user is enrolled in the course
     const enrollment = await CourseEnrollment.findOne({
       where: { userId, courseId }
     });
@@ -841,7 +698,6 @@ const getCourseModules = async (req, res, next) => {
       return next(new ApiError(403, 'You are not enrolled in this course'));
     }
 
-    // Get only published modules
     const modules = await Module.findAll({
       where: {
         courseId,
@@ -856,34 +712,6 @@ const getCourseModules = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-};
-
-// Helper functions for dates
-const isSameDay = (date1, date2) => {
-  return (
-    date1.getFullYear() === date2.getFullYear() &&
-    date1.getMonth() === date2.getMonth() &&
-    date1.getDate() === date2.getDate()
-  );
-};
-
-const isDayAfter = (date1, date2) => {
-  const one = new Date(
-    date1.getFullYear(),
-    date1.getMonth(),
-    date1.getDate()
-  );
-  const two = new Date(
-    date2.getFullYear(),
-    date2.getMonth(),
-    date2.getDate()
-  );
-  
-  // Get time difference in days
-  const diffTime = one - two;
-  const diffDays = diffTime / (1000 * 60 * 60 * 24);
-  
-  return diffDays === 1;
 };
 
 export { 

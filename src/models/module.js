@@ -1,6 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database.js';
 import { Course } from './course.js';
+import { User } from './user.js';
 
 class Module extends Model {}
 
@@ -38,6 +39,14 @@ Module.init({
     type: DataTypes.ENUM('draft', 'pending', 'published', 'rejected'),
     defaultValue: 'draft'
   },
+  approvedBy: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'users',
+      key: 'id'
+    }
+  },
   rejectionReason: {
     type: DataTypes.TEXT,
     allowNull: true
@@ -50,5 +59,9 @@ Module.init({
 
 // Association: Module belongs to Course
 Module.belongsTo(Course, { foreignKey: 'courseId' });
+Course.hasMany(Module, { foreignKey: 'courseId', as: 'modules' });
+
+// Module can be approved by an admin
+Module.belongsTo(User, { as: 'approver', foreignKey: 'approvedBy' });
 
 export { Module };

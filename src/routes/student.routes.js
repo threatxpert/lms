@@ -17,6 +17,7 @@ import {
   enrollInCourse,
   getCourseModules
 } from '../controllers/student.controller.js';
+import { getCertificates } from '../controllers/certificate.controller.js';
 import { authenticate, restrictTo } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -54,5 +55,8 @@ router.post('/exams/:examId/submit', submitExam);
 
 // Progress tracking
 router.post('/courses/:courseId/progress', updateCourseProgress);
+
+// Certificates
+router.get('/certificates', getCertificates);
 
 export default router;

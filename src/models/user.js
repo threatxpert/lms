@@ -17,8 +17,8 @@ class User extends Model {
    * @returns {Object} - User profile
    */
   getProfile() {
-    const { id, name, email, role, createdAt, updatedAt } = this;
-    return { id, name, email, role, createdAt, updatedAt };
+    const { id, name, email, role, isApproved, createdAt, updatedAt } = this;
+    return { id, name, email, role, isApproved, createdAt, updatedAt };
   }
 }
 

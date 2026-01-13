@@ -58,6 +58,8 @@ const storage = multer.diskStorage({
 // ✅ Allowed MIME types
 const allowedMimeTypes = [
   'application/pdf',
+  'application/epub+zip',
+  'application/x-epub+zip',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-powerpoint',
@@ -77,7 +79,7 @@ const fileFilter = (req, file, cb) => {
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file format. Only PDFs, Office documents, videos, and images are allowed.'));
+    cb(new Error('Invalid file format. Only PDFs, ePubs, Office documents, videos, and images are allowed.'));
   }
 };
 

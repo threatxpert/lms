@@ -21,10 +21,13 @@ const getProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
     
+    logger.debug(`Fetching profile for educator: ${userId}`);
+    
     // Find user by ID
     const user = await User.findByPk(userId);
     
     if (!user) {
+      logger.warn(`Profile fetch failed - Educator not found: ${userId}`);
       return next(new ApiError(404, 'User not found'));
     }
     
@@ -33,6 +36,7 @@ const getProfile = async (req, res, next) => {
       user: user.getProfile()
     });
   } catch (error) {
+    logger.error(`Error fetching educator profile: ${error.message}`);
     next(error);
   }
 };
@@ -182,6 +186,22 @@ const createCourse = async (req, res, next) => {
 
     const userId = req.user.id;
 
+    // Parse duration - extract numeric value if string (e.g., "40" or "4 weeks" -> 40)
+    let durationHours = duration;
+    if (typeof duration === 'string') {
+      // Extract first number from string
+      const match = duration.match(/\d+/);
+      durationHours = match ? parseInt(match[0], 10) : parseInt(duration, 10);
+      if (isNaN(durationHours)) {
+        return next(new ApiError(400, 'Invalid duration format. Please provide a number (hours).'));
+      }
+    } else {
+      durationHours = parseInt(duration, 10);
+      if (isNaN(durationHours)) {
+        return next(new ApiError(400, 'Invalid duration format. Please provide a number (hours).'));
+      }
+    }
+
     // Handle thumbnail file
     const thumbnailPath = req.file ? path.join( req.file.filename) : null;
 
@@ -190,7 +210,7 @@ const createCourse = async (req, res, next) => {
         title,
         description,
         price,
-        duration,
+        duration: durationHours,
         thumbnail: thumbnailPath,
         videoLink,
         level,
@@ -370,8 +390,8 @@ const getCourse = async (req, res, next) => {
     const course = await Course.findOne({
       where: { id: courseId },
       include: [
-        { model: CourseMaterial, as: 'materials' }
-        
+        { model: CourseMaterial, as: 'materials' },
+        { model: Module, as: 'modules' }
       ]
     });
     
@@ -414,7 +434,23 @@ const updateCourse = async (req, res, next) => {
     if (title) course.title = title;
     if (description) course.description = description;
     if (price !== undefined) course.price = price;
-    if (duration !== undefined) course.duration = duration;
+    if (duration !== undefined) {
+      // Parse duration - extract numeric value if string
+      let durationHours = duration;
+      if (typeof duration === 'string') {
+        const match = duration.match(/\d+/);
+        durationHours = match ? parseInt(match[0], 10) : parseInt(duration, 10);
+        if (isNaN(durationHours)) {
+          return next(new ApiError(400, 'Invalid duration format. Please provide a number (hours).'));
+        }
+      } else {
+        durationHours = parseInt(duration, 10);
+        if (isNaN(durationHours)) {
+          return next(new ApiError(400, 'Invalid duration format. Please provide a number (hours).'));
+        }
+      }
+      course.duration = durationHours;
+    }
     if (level) course.level = level;
     if (category) course.category = category;
     if (tags) course.tags = tags;
